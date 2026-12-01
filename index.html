@@ -1033,6 +1033,23 @@ function loadPrices(){
     if(!Object.keys(np).length)throw 0;PRICES=np;repoint();if(typeof go==='function'&&S.logged)go(S.screen);
   }).catch(function(){})
 }
+/* Prize worth (Rs) from the Rewards tab, column I. Points per entry follow the sheet's own rule: worth / 100 x 10, never below 10.
+   If the sheet cannot be read, the built-in WORTH table above is used. */
+function loadRewards(){
+  if(!PRICE_SHEET_ID)return;
+  sheetCsv('Rewards').then(function(rows){
+    var nm=function(x){return String(x).replace(/[\u2018\u2019]/g,"'").trim().toLowerCase()},sw={},n=0;
+    rows.forEach(function(r,i){
+      if(i<6||String(r[0]).trim().toLowerCase()!=='yes'||String(r[1]).trim().toLowerCase()!=='prize draw')return;
+      var w=parseFloat(String(r[8]).replace(/,/g,''));if(r[2]&&w>0&&isFinite(w)){sw[nm(r[2])]=w;n++}
+    });
+    if(!n)throw 0;
+    Object.keys(WORTH).forEach(function(k){var w=sw[nm(k)];if(w)WORTH[k]=w});
+    Object.keys(PRIZES).forEach(function(k){PRIZES[k].forEach(function(p){p[4]=entryPts(p[0],p[4])})});
+    ANNUAL[4]=entryPts(ANNUAL[0],ANNUAL[4]);
+    if(typeof S!=='undefined'&&S.logged&&typeof go==='function')go(S.screen);
+  }).catch(function(){})
+}
 repoint();
 (function(){try{var q=new URLSearchParams(location.search).get('brief');if(q)applyBrief(JSON.parse(decodeURIComponent(escape(atob(q)))))}catch(e){}})();
 /* ---------- live link from the brand page: the brief updates the demo in real time ---------- */
@@ -1442,8 +1459,8 @@ function vRewards(v){
   function pc(p){
     var n=p[0],q=S.qty[n]||1,mx=Math.max(1,Math.floor(S.pts/p[4]));if(q>mx){q=mx;S.qty[n]=q}
     var cost=q*p[4],can=S.pts>=cost,mine=S.ent[n]||0,dark=p[3]==='#5A0A56'||p[3]==='#DA1F72';
-    return '<div class="pzc'+(p[7]?' grand':'')+'"><div class="art" style="background:'+p[3]+'"><svg viewBox="0 0 24 24" style="fill:'+(dark?'#fff':'#481540')+'"><path d="'+IC[p[2]]+'"/></svg></div><div><h3>'+esc(n)+(p[7]?' <span class="chip hl" style="vertical-align:middle">'+(dk(p)==='yr'?'ANNUAL GRAND':'MONTHLY GRAND')+'</span>':'')+'</h3><p>'+esc(p[1])+'</p>'+(WORTH[n]?'<div class="worth">Worth '+fmt(WORTH[n]/SET.redeem)+' points</div>':'')+
-     '<div class="cost"><span>'+p[4]+' points per entry</span><span class="o">Minimum to apply: '+p[4]+'</span><span class="o">'+p[5]+(p[5]>1?' winners':' winner')+'</span></div>'+(mine?'<div class="mine2" style="margin-top:8px">Your entries: '+mine+'</div>':'')+'</div>'+
+    return '<div class="pzc'+(p[7]?' grand':'')+'"><div class="art" style="background:'+p[3]+'"><svg viewBox="0 0 24 24" style="fill:'+(dark?'#fff':'#481540')+'"><path d="'+IC[p[2]]+'"/></svg></div><div><h3>'+esc(n)+(p[7]?' <span class="chip hl" style="vertical-align:middle">'+(dk(p)==='yr'?'ANNUAL GRAND':'MONTHLY GRAND')+'</span>':'')+'</h3><p>'+esc(p[1])+'</p>'+(WORTH[n]?'<div class="worth">Worth \u20B9'+fmt(WORTH[n])+'</div>':'')+
+     '<div class="cost"><span>'+p[4]+' points per entry</span><span class="o">'+p[5]+(p[5]>1?' winners':' winner')+'</span></div>'+(mine?'<div class="mine2" style="margin-top:8px">Your entries: '+mine+'</div>':'')+'</div>'+
      '<div class="buy"><div class="stp"><button type="button" data-q="-1" data-pz="'+esc(n)+'" aria-label="Fewer entries"'+(q<=1?' disabled':'')+'>&minus;</button><b>'+q+'</b><button type="button" data-q="1" data-pz="'+esc(n)+'" aria-label="More entries"'+(q>=mx||S.pts<p[4]?' disabled':'')+'>+</button><small>'+(q>1?q+' entries':'1 entry')+' = '+fmt(cost)+' pts</small></div>'+
      '<button class="btn '+(can?'pri':'sec')+' sm" data-buy="'+esc(n)+'" type="button"'+(can?'':' disabled')+'>'+(can?'Enter draw':'Need '+fmt(cost-S.pts)+' more')+'</button></div></div>';
   }
@@ -1593,7 +1610,7 @@ buildGuide();
   var m=/step-(\d)/.exec(location.hash||'');var i=m?Math.max(1,Math.min(GUIDE.length,+m[1]))-1:0;
   if(i>0)jump(i);else go('login');
 })();
-loadPrices();loadBriefById();
+loadPrices();loadRewards();loadBriefById();
 
 /* ---------- Messages: WOOP <-> mom chat, notifications, campaigns, support (simulated in the demo) ---------- */
 function nowT(){return new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}
